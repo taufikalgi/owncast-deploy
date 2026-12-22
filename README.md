@@ -30,6 +30,7 @@ Owncast + Caddy (automatic HTTPS) via Docker Compose. Works on any VPS with Dock
 
 - Service: Custom
 - Server: `rtmp://$DOMAIN:1935/live`
+- If the domain sits behind a CDN proxy (e.g. Cloudflare orange cloud), RTMP will not pass through: use a DNS-only hostname pointing straight at the origin for OBS.
 - Stream key: your new stream key
 - Keep it pass-through: set resolution/bitrate in OBS (720p ~2.5–3 Mbps, 1080p60 ~6 Mbps) and don't add transcoded variants in Owncast → Configuration → Video.
 
@@ -38,6 +39,34 @@ Owncast + Caddy (automatic HTTPS) via Docker Compose. Works on any VPS with Dock
 - Data/config/chat DB: `./data` (back it up).
 - Update: `docker compose pull && docker compose up -d`.
 - 1935 is open to the internet; the stream key is the only gate. Tighten with a firewall rule to your IP if it's stable.
+
+## Using an existing reverse proxy
+
+If the VPS already runs a reverse proxy on ports 80/443, keep the bundled Caddy off and route the existing proxy to Owncast instead. On the server, create `docker-compose.override.yml` next to `docker-compose.yml` (CI does not overwrite it):
+
+```yaml
+services:
+  caddy:
+    profiles: ["disabled"]
+  owncast:
+    networks:
+      default: {}
+      proxy: {}
+networks:
+  proxy:
+    external: true
+    name: <existing-proxy-network>   # e.g. the compose network of your other proxy stack
+```
+
+Then add a site block to the existing proxy:
+
+```
+stream.example.com {
+    reverse_proxy owncast:8080
+}
+```
+
+The existing proxy must already be on `<existing-proxy-network>` so it can resolve `owncast`.
 
 ## CI deploy (GitHub Actions)
 
