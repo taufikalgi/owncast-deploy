@@ -40,6 +40,21 @@ Owncast + Caddy (automatic HTTPS) via Docker Compose. Works on any VPS with Dock
 - Update: `docker compose pull && docker compose up -d`.
 - 1935 is open to the internet; the stream key is the only gate. Tighten with a firewall rule to your IP if it's stable.
 
+## Restricting viewers
+
+Owncast has no viewer accounts; put auth in the Caddy in front. Basic auth covers the page, HLS, chat and `/admin`:
+
+```
+stream.example.com {
+    basic_auth {
+        viewer <argon2id-or-bcrypt-hash>
+    }
+    reverse_proxy owncast:8080
+}
+```
+
+Generate a hash with `caddy hash-password` (inside the Caddy container: `docker compose exec caddy caddy hash-password`), paste it into the Caddyfile, then reload Caddy (`docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`). OBS publishing still uses the Owncast stream key, not this login.
+
 ## Using an existing reverse proxy
 
 If the VPS already runs a reverse proxy on ports 80/443, keep the bundled Caddy off and route the existing proxy to Owncast instead. On the server, create `docker-compose.override.yml` next to `docker-compose.yml` (CI does not overwrite it):
