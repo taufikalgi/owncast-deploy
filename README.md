@@ -42,18 +42,13 @@ Owncast + Caddy (automatic HTTPS) via Docker Compose. Works on any VPS with Dock
 
 ## Restricting viewers
 
-Owncast has no viewer accounts; put auth in the Caddy in front. Basic auth covers the page, HLS, chat and `/admin`:
+Owncast has no built-in viewer accounts, but v0.3+ has an auth-gate plugin system. For a shared login:
 
-```
-stream.example.com {
-    basic_auth {
-        viewer <argon2id-or-bcrypt-hash>
-    }
-    reverse_proxy owncast:8080
-}
-```
+1. In the admin, open Plugins → Browse and install `Basic Auth`.
+2. Open the plugin, change the `password` setting from the default `letmein`, and set its Authentication tab access mode to "Website, video players, and other resources" so HLS is gated too.
+3. Enable the plugin. Viewers get a login page and a signed session cookie; `/admin` keeps using Owncast's own admin password.
 
-Generate a hash with `caddy hash-password` (inside the Caddy container: `docker compose exec caddy caddy hash-password`), paste it into the Caddyfile, then reload Caddy (`docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`). OBS publishing still uses the Owncast stream key, not this login.
+Do not put Caddy `basic_auth` in front of the whole site. Owncast's admin UI sends its own `Authorization: Basic admin:<password>` header, so a second Basic Auth layer rejects admin logins and API calls.
 
 ## Using an existing reverse proxy
 
