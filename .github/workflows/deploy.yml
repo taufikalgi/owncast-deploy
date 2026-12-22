@@ -1,0 +1,46 @@
+name: Deploy Owncast
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docker-compose.yml
+      - Caddyfile
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-owncast
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DOMAIN: ${{ secrets.DOMAIN }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        run: |
+          TARGET="$DEPLOY_USER@$DEPLOY_HOST"
+          ssh "$TARGET" "mkdir -p owncast"
+          rsync -az docker-compose.yml Caddyfile "$TARGET:owncast/"
+          printf 'DOMAIN=%s\n' "$DOMAIN" | ssh "$TARGET" "cat > owncast/.env"
+          ssh "$TARGET" "cd owncast && docker compose pull && docker compose up -d --remove-orphans"
